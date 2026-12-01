@@ -41,7 +41,7 @@ class Element {
     focus() {}
 }
 
-function setup({ attachment, clipboard, harbor = false, brokenWorker = false } = {}) {
+function setup({ attachment, clipboard, brokenWorker = false } = {}) {
     const nodes = new Map();
     const selection = { range: null, removeAllRanges() {}, addRange(range) { this.range = range; } };
     const root = new Element({
@@ -52,7 +52,6 @@ function setup({ attachment, clipboard, harbor = false, brokenWorker = false } =
             sourceSize: attachment?.size ?? '',
         },
     });
-    root.classList = { contains: name => name === 'checksum--no-harbor' && !harbor };
     root.ownerDocument = {
         createRange: () => ({ selectNodeContents(node) { this.node = node; } }),
         getSelection: () => selection,
@@ -333,29 +332,27 @@ test('codecs still work when Worker construction throws, including Swap and deco
     assert.match(page.el('[data-codec-status]').textContent, /unexpected character at 0/);
 });
 
-for (const harbor of [false, true]) {
-    for (const outcome of ['success', 'missing', 'rejected']) {
-        test(`copy with Harbor ${harbor ? 'on' : 'off'} and clipboard ${outcome}`, async () => {
-            const writes = [];
-            const clipboard = outcome === 'missing' ? undefined : {
-                async writeText(value) {
-                    writes.push(value);
-                    if (outcome === 'rejected') throw new Error('Permission denied');
-                },
-            };
-            const page = setup({ clipboard, harbor });
-            page.tabs[2].fire('click');
-            page.input('#checksum-codec-input', 'abc');
-            await page.copies['checksum-codec-output'].fire('click');
-            assert.deepEqual(writes, outcome === 'missing' ? [] : ['YWJj']);
-            assert.equal(page.el('[data-copy-status]').textContent,
-                outcome === 'success' ? 'Copied' : 'Press Ctrl+C to copy');
-            assert.equal(page.selection.range?.node, outcome === 'success' ? undefined : page.el('#checksum-codec-output'));
-            for (const button of Object.values(page.copies)) {
-                assert.equal(button.dataset.copy, undefined);
-            }
-        });
-    }
+for (const outcome of ['success', 'missing', 'rejected']) {
+    test(`copy with clipboard ${outcome}`, async () => {
+        const writes = [];
+        const clipboard = outcome === 'missing' ? undefined : {
+            async writeText(value) {
+                writes.push(value);
+                if (outcome === 'rejected') throw new Error('Permission denied');
+            },
+        };
+        const page = setup({ clipboard });
+        page.tabs[2].fire('click');
+        page.input('#checksum-codec-input', 'abc');
+        await page.copies['checksum-codec-output'].fire('click');
+        assert.deepEqual(writes, outcome === 'missing' ? [] : ['YWJj']);
+        assert.equal(page.el('[data-copy-status]').textContent,
+            outcome === 'success' ? 'Copied' : 'Press Ctrl+C to copy');
+        assert.equal(page.selection.range?.node, outcome === 'success' ? undefined : page.el('#checksum-codec-output'));
+        for (const button of Object.values(page.copies)) {
+            assert.equal(button.dataset.copy, undefined);
+        }
+    });
 }
 
 test('verdict distinguishes matching, mismatching, labelled, blank and invalid checksums', () => {

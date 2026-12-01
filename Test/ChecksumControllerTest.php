@@ -102,6 +102,12 @@ class ChecksumControllerTest extends Base
 
     public function testCopyButtonsExposeOnlyChecksumCopyValues(): void
     {
+        $template = file_get_contents(__DIR__.'/../Template/checksum/show.php');
+        $this->assertSame(2, preg_match_all(
+            '/<\?php \/\/ [^\n]*data-checksum-copy[^\n]*#7741[^\n]*\?>\s*<button[^>]*data-checksum-copy=""/',
+            $template
+        ), 'Both copy button declarations should document the Harbor workaround.');
+
         [, $fragment] = $this->show([]);
         $dom = $this->parse($fragment);
         $this->assertSame(0, $dom->query('//*[@data-copy]')->length);

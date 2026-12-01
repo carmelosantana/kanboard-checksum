@@ -385,6 +385,7 @@
             changeDirection(direction === 'encode' ? 'decode' : 'encode');
         });
 
+        // Checksum owns copy (data-checksum-copy, not data-copy) because Harbor's copy handler fails silently without a clipboard — Kanboard #7741. Switch to data-copy once Checksum's Harbor min_version includes the fix.
         for (const [id, button] of copies) {
             button.addEventListener('click', async () => {
                 if (button.disabled) return;

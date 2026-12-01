@@ -87,6 +87,7 @@ $algorithms = [
                         <th scope="row"><?= $algorithm ?></th>
                         <td><pre><output data-copy-output id="checksum-digest-<?= $key ?>"></output></pre></td>
                         <td>
+                            <?php // Checksum owns copy (data-checksum-copy, not data-copy) because Harbor's copy handler fails silently without a clipboard — Kanboard #7741. Switch to data-copy once Checksum's Harbor min_version includes the fix. ?>
                             <button type="button" data-slot="copy-button" data-checksum-copy=""
                                     data-copy-target="checksum-digest-<?= $key ?>" disabled><?= t('Copy') ?></button>
                         </td>
@@ -121,6 +122,7 @@ $algorithms = [
         </div>
         <div data-slot="callout" data-codec-status role="status" hidden></div>
         <div data-codec-actions>
+            <?php // Checksum owns copy (data-checksum-copy, not data-copy) because Harbor's copy handler fails silently without a clipboard — Kanboard #7741. Switch to data-copy once Checksum's Harbor min_version includes the fix. ?>
             <button type="button" data-slot="copy-button" data-checksum-copy=""
                     data-copy-target="checksum-codec-output" disabled><?= t('Copy') ?></button>
             <button type="button" class="btn" data-swap disabled><?= t('Swap') ?></button>
