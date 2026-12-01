@@ -1,6 +1,7 @@
 <?php
 $harbor = $this->checksum->harbor();
 $attachment = $source !== null;
+// text->e() does not double-encode, so use htmlspecialchars() to preserve literal entities in file names.
 $sourceName = htmlspecialchars($source['name'] ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $algorithms = [
     'md5' => 'MD5',
@@ -11,6 +12,9 @@ $algorithms = [
     'crc32' => 'CRC32',
 ];
 ?>
+<?= $this->asset->css('plugins/Checksum/Assets/css/checksum.css') ?>
+<?= $this->asset->js('plugins/Checksum/Assets/js/checksum-codecs.js') ?>
+<?= $this->asset->js('plugins/Checksum/Assets/js/checksum.js') ?>
 <div id="checksum" class="checksum<?= $harbor ? '' : ' checksum--no-harbor' ?>"
      data-worker-url="<?= $this->text->e($this->checksum->assetUrl('js/checksum-worker.js')) ?>"
      data-source-url="<?= $this->text->e($source['url'] ?? '') ?>"
@@ -29,7 +33,10 @@ $algorithms = [
         <div data-verify hidden>
             <label for="checksum-expected"><?= t('Expected checksum') ?></label>
             <input id="checksum-expected" data-slot="input" type="text" spellcheck="false" autocomplete="off">
-            <div data-slot="callout" data-verdict role="status" hidden></div>
+            <div data-slot="callout" data-verdict role="status" hidden>
+                <strong data-verdict-title></strong>
+                <span data-verdict-body></span>
+            </div>
         </div>
 
         <div data-slot="segmented" role="group" aria-label="<?= $this->text->e(t('Source')) ?>">
@@ -59,6 +66,7 @@ $algorithms = [
             <button type="button" class="btn" data-cancel><?= t('Cancel') ?></button>
         </div>
         <div data-slot="callout" data-hash-status role="status" hidden></div>
+        <a data-download hidden><?= t('Download attachment') ?></a>
 
         <div data-slot="segmented" role="group" aria-label="<?= $this->text->e(t('Digest format')) ?>">
             <button type="button" data-format="hex" aria-pressed="true">hex</button>
@@ -112,8 +120,11 @@ $algorithms = [
             </div>
         </div>
         <div data-slot="callout" data-codec-status role="status" hidden></div>
-        <button type="button" data-slot="copy-button" data-copy=""
-                data-copy-target="checksum-codec-output" disabled><?= t('Copy') ?></button>
-        <button type="button" class="btn" data-swap disabled><?= t('Swap') ?></button>
+        <div data-codec-actions>
+            <button type="button" data-slot="copy-button" data-copy=""
+                    data-copy-target="checksum-codec-output" disabled><?= t('Copy') ?></button>
+            <button type="button" class="btn" data-swap disabled><?= t('Swap') ?></button>
+        </div>
     </section>
+    <div data-copy-status role="status" hidden></div>
 </div>

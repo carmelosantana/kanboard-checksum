@@ -84,6 +84,22 @@ class ChecksumControllerTest extends Base
         $this->assertSame(6, $dom->query('//table/tbody/tr//output')->length);
     }
 
+    public function testToolEmitsOnlyItsPageAssets(): void
+    {
+        [, $fragment] = $this->show([]);
+        $dom = $this->parse($fragment);
+        $assets = [];
+        foreach ($dom->query('//link/@href | //script/@src') as $attribute) {
+            $assets[] = parse_url($attribute->value, PHP_URL_PATH);
+        }
+        $this->assertSame([
+            '/board/plugins/Checksum/Assets/css/checksum.css',
+            '/board/plugins/Checksum/Assets/js/checksum-codecs.js',
+            '/board/plugins/Checksum/Assets/js/checksum.js',
+        ], $assets);
+        $this->assertSame(0, $dom->query('//script[not(@src)]')->length);
+    }
+
     public function testCollidingIdsResolveInTheRequestedFileModel(): void
     {
         $this->assertSame($this->taskFile, $this->projectFile);
@@ -110,7 +126,7 @@ class ChecksumControllerTest extends Base
                 $this->assertStringContainsString($name, $dom->evaluate('string(//*[@data-slot="segmented"])'));
             }
 
-            $this->assertSame(0, $dom->query('//script | //link | //form | //button[not(@type="button")]')->length);
+            $this->assertSame(0, $dom->query('//script[not(@src)] | //form | //button[not(@type="button")]')->length);
             $this->assertSame(0, $dom->query('//@style | //@*[starts-with(name(), "on")]')->length);
         }
     }
