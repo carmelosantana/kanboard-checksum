@@ -8,14 +8,25 @@
     const algorithms = new Map([
         [16, 'md5'], [20, 'sha1'], [32, 'sha256'], [48, 'sha384'], [64, 'sha512'], [4, 'crc32'],
     ]);
-    const labels = new Set(algorithms.values());
+    const labels = new Map([
+        ['md5', 'md5'],
+        ['sha1', 'sha1'], ['sha-1', 'sha1'],
+        ['sha256', 'sha256'], ['sha-256', 'sha256'],
+        ['sha384', 'sha384'], ['sha-384', 'sha384'],
+        ['sha512', 'sha512'], ['sha-512', 'sha512'],
+        ['crc32', 'crc32'], ['crc-32', 'crc32'],
+    ]);
 
     class CodecError extends Error {
-        constructor(kind, reason, position) {
-            super(`Not valid ${kind}: ${reason} at ${position}`);
+        constructor(message, position) {
+            super(message);
             this.name = 'CodecError';
             this.position = position;
         }
+    }
+
+    function invalidEncoding(kind, reason, position) {
+        return new CodecError(`Not valid ${kind}: ${reason} at ${position}`, position);
     }
 
     function toHex(bytes, upper = false) {
@@ -36,10 +47,10 @@
         const bytes = new Uint8Array(Math.floor(text.length / 2));
         for (let i = 0; i < text.length; i += 2) {
             const high = hexDigit(text[i]);
-            if (high < 0) throw new CodecError('hex', 'unexpected character', i);
-            if (i + 1 === text.length) throw new CodecError('hex', 'incomplete byte', i);
+            if (high < 0) throw invalidEncoding('hex', 'unexpected character', i);
+            if (i + 1 === text.length) throw invalidEncoding('hex', 'incomplete byte', i);
             const low = hexDigit(text[i + 1]);
-            if (low < 0) throw new CodecError('hex', 'unexpected character', i + 1);
+            if (low < 0) throw invalidEncoding('hex', 'unexpected character', i + 1);
             bytes[i / 2] = (high << 4) | low;
         }
         return bytes;
@@ -70,7 +81,7 @@
         let written = 0;
         for (let i = 0; i < length; i++) {
             const value = alphabet.indexOf(text[i]);
-            if (value < 0) throw new CodecError(kind, 'unexpected character', i);
+            if (value < 0) throw invalidEncoding(kind, 'unexpected character', i);
             buffer = (buffer << 6) | value;
             bits += 6;
             if (bits >= 8) {
@@ -80,16 +91,16 @@
         }
         const padding = text.length - length;
         const needed = (4 - length % 4) % 4;
-        if (needed === 3) throw new CodecError(kind, 'incomplete group', length - 1);
+        if (needed === 3) throw invalidEncoding(kind, 'incomplete group', length - 1);
         for (let i = length; i < text.length; i++) {
-            if (text[i] !== '=') throw new CodecError(kind, 'unexpected character', i);
-            if (i >= length + needed) throw new CodecError(kind, 'incorrect padding', i);
+            if (text[i] !== '=') throw invalidEncoding(kind, 'unexpected character', i);
+            if (i >= length + needed) throw invalidEncoding(kind, 'incorrect padding', i);
         }
         if (padding !== needed && !(url && padding === 0)) {
-            throw new CodecError(kind, 'incorrect padding', length);
+            throw invalidEncoding(kind, 'incorrect padding', length);
         }
         if (buffer & ((1 << bits) - 1)) {
-            throw new CodecError(kind, 'nonzero padding bits', length - 1);
+            throw invalidEncoding(kind, 'nonzero padding bits', length - 1);
         }
         return bytes;
     }
@@ -119,7 +130,7 @@
         const second = bytes[lead + 1];
         if ((first === 0xe0 && second < 0xa0) || (first === 0xed && second > 0x9f) ||
             (first === 0xf0 && second < 0x90) || (first === 0xf4 && second > 0x8f)) return;
-        throw new CodecError('url', 'incomplete UTF-8 escape', position - 3 * (end - lead));
+        throw invalidEncoding('url', 'incomplete UTF-8 escape', position - 3 * (end - lead));
     }
 
     function fromUrl(text) {
@@ -136,10 +147,10 @@
             }
             const begin = written;
             do {
-                if (offset + 2 >= text.length) throw new CodecError('url', 'incomplete percent escape', offset);
+                if (offset + 2 >= text.length) throw invalidEncoding('url', 'incomplete percent escape', offset);
                 const high = hexDigit(text[offset + 1]);
                 const low = hexDigit(text[offset + 2]);
-                if (high < 0 || low < 0) throw new CodecError('url', 'invalid percent escape', offset);
+                if (high < 0 || low < 0) throw invalidEncoding('url', 'invalid percent escape', offset);
                 bytes[written++] = (high << 4) | low;
                 offset += 3;
             } while (text[offset] === '%');
@@ -185,7 +196,8 @@
     }
 
     function parseExpected(input) {
-        const invalid = new Error('Not a checksum: use hex or base64');
+        const position = input.length - input.trimStart().length;
+        const invalid = new CodecError('Not a checksum: use hex or base64', position);
         const line = input.trim();
         if (/[\r\n\u2028\u2029]/.test(line)) throw invalid;
 
@@ -194,8 +206,8 @@
         const labeled = /^([a-z0-9-]+)[\t ]*[:=][\t ]*(\S+)$/i.exec(line) ||
             /^([a-z0-9-]+) \(.+\)[\t ]*=[\t ]*(\S+)$/i.exec(line);
         if (labeled) {
-            algorithm = labeled[1].toLowerCase().replace('-', '');
-            if (!labels.has(algorithm)) throw invalid;
+            algorithm = labels.get(labeled[1].toLowerCase());
+            if (!algorithm) throw invalid;
             digest = labeled[2];
         } else {
             const sum = /^(\S+) (?: |\*).+$/.exec(line);

@@ -128,6 +128,42 @@ test('expected checksums reject invalid widths, padding and extra text', () => {
     }
 });
 
+test('expected checksum labels map accepted spellings to canonical algorithm IDs', () => {
+    const cases = [
+        ['md5', 16, ['md5']],
+        ['sha1', 20, ['sha1', 'sha-1']],
+        ['sha256', 32, ['sha256', 'sha-256']],
+        ['sha384', 48, ['sha384', 'sha-384']],
+        ['sha512', 64, ['sha512', 'sha-512']],
+        ['crc32', 4, ['crc32', 'crc-32']],
+    ];
+    for (const [algorithm, length, spellings] of cases) {
+        const hex = 'ab'.repeat(length);
+        for (const spelling of spellings) {
+            for (const label of [spelling, spelling.toUpperCase()]) {
+                for (const input of [`${label}:${hex}`, `${label}=${hex}`, `${label} (file.zip) = ${hex}`]) {
+                    assert.deepEqual(parseExpected(input), { bytes: new Uint8Array(length).fill(0xab), algorithm }, input);
+                }
+            }
+        }
+    }
+});
+
+test('expected checksums reject noncanonical labels in every labeled format', () => {
+    const cases = [
+        ['s-ha256', sha256], ['-sha256', sha256], ['sha256-', sha256], ['m-d5', md5],
+        ['sha--256', sha256], ['sha_256', sha256],
+    ];
+    for (const [label, hex] of cases) {
+        for (const input of [`${label}:${hex}`, `${label}=${hex}`, `${label} (file.zip) = ${hex}`]) {
+            assert.throws(() => parseExpected(input), {
+                name: 'CodecError',
+                message: 'Not a checksum: use hex or base64',
+            }, input);
+        }
+    }
+});
+
 test('identify maps supported byte lengths to algorithm IDs', () => {
     const lengths = [[4, 'crc32'], [16, 'md5'], [20, 'sha1'], [32, 'sha256'], [48, 'sha384'], [64, 'sha512']];
     for (const [length, algorithm] of lengths) assert.deepEqual(identify(length), [algorithm]);
