@@ -1,8 +1,6 @@
 # Changelog
 
-## [Unreleased]
-
-## [1.0.0]
+## 1.0.0 — 2026-12-01
 
 - Hash text, local files and Kanboard attachments in the browser with MD5, SHA-1, SHA-256, SHA-384, SHA-512 and CRC32 in one pass.
 - Verify a supplied checksum and copy digests as lowercase hex, uppercase hex or base64.
