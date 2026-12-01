@@ -1,0 +1,4 @@
+services:
+  kanboard:
+    volumes:
+      - ../../../ShadcnTheme:/var/www/app/plugins/ShadcnTheme:ro

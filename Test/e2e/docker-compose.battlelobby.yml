@@ -1,0 +1,4 @@
+services:
+  kanboard:
+    volumes:
+      - ../../../BattleLobby:/var/www/app/plugins/BattleLobby:ro

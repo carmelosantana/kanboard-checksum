@@ -1,0 +1,23 @@
+# Throwaway Kanboard for Checksum's E2E (http://localhost:8098, admin/admin). Fresh named volume, made-up data only.
+# Add one variant file to choose the theme: harbor25 / shadcn / battlelobby; none = no theme.
+#   docker compose -f Test/e2e/docker-compose.e2e.yml [-f Test/e2e/docker-compose.<variant>.yml] up -d --force-recreate
+#   docker compose -f Test/e2e/docker-compose.e2e.yml down -v   # when done
+name: kb-e2e-checksum
+
+services:
+  kanboard:
+    image: kanboard/kanboard:latest
+    container_name: kb-e2e-checksum
+    ports:
+      - "127.0.0.1:8098:80"
+    network_mode: bridge
+    entrypoint: ["/bin/bash", "/usr/local/bin/entrypoint-dev.sh"]
+    tmpfs:
+      - /var/www/app/plugins:mode=0777
+    volumes:
+      - ../../../testing/entrypoint-dev.sh:/usr/local/bin/entrypoint-dev.sh:ro
+      - kb-e2e-checksum-data:/var/www/app/data
+      - ../..:/var/www/app/plugins/Checksum:ro
+
+volumes:
+  kb-e2e-checksum-data:

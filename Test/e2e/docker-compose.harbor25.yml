@@ -1,0 +1,4 @@
+services:
+  kanboard:
+    volumes:
+      - ../../../Harbor:/var/www/app/plugins/Harbor:ro
