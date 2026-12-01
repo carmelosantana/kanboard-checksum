@@ -71,7 +71,7 @@
 }
 
 .checksum tr[data-match] > * {
-    background: var(--success-bg, #e1f2e6);
+    background: color-mix(in srgb, var(--success, #1f8a4c) 12%, var(--card, #fff));
     color: var(--success, #246039);
 }
 
@@ -81,7 +81,7 @@
     background: var(--muted, #f2f3f5);
     color: var(--foreground, #222);
     border-radius: var(--radius-md, .375rem);
-    font-family: var(--font-mono, monospace);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
 }
