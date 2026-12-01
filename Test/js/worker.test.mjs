@@ -164,11 +164,35 @@ test('progress uses the elapsed time or byte threshold, then reports completion 
     assert.equal(messages.at(-1).type, 'result');
 });
 
-test('short and oversized 200 responses produce no digest and report both sizes', async () => {
-    for (const actual of [90, 110]) {
-        const fetch = async () => response([new Uint8Array(actual)].values());
-        assertError(await run(attachment(100), { fetch }), 'short', new RegExp(`got ${actual} of 100 bytes`));
-    }
+test('a short 200 response produces no digest and reports both sizes', async () => {
+    const fetch = async () => response([new Uint8Array(90)].values());
+    assertError(await run(attachment(100), { fetch }), 'short', /^The attachment ended early: got 90 of 100 bytes$/);
+});
+
+test('an oversized 200 response cancels immediately and produces no digest', async () => {
+    const chunks = [new Uint8Array(100), new Uint8Array(10)].values();
+    let readsAfterOverflow = 0;
+    let cancellations = 0;
+    let released = false;
+    const reader = {
+        async read() {
+            const next = chunks.next();
+            if (next.done) readsAfterOverflow++;
+            return next;
+        },
+        cancel() {
+            cancellations++;
+            // A slow underlying cancellation must not delay the error message.
+            return new Promise(() => {});
+        },
+        releaseLock() { released = true; },
+    };
+    const fetch = async () => ({ status: 200, body: { getReader: () => reader } });
+    const messages = await run(attachment(100), { fetch });
+    assert.equal(readsAfterOverflow, 0, 'read again after receiving excess bytes');
+    assert.equal(cancellations, 1);
+    assert.equal(released, true);
+    assertError(messages, 'short', /^The attachment is larger than expected: got more than 100 bytes$/);
 });
 
 test('a genuine zero-byte attachment produces the empty-input digests', async () => {
@@ -176,16 +200,19 @@ test('a genuine zero-byte attachment produces the empty-input digests', async ()
     assertResult(await run(attachment(0), { fetch }), expectedDigests('empty'), 0);
 });
 
-test('non-200, redirect, and missing response body use distinct error codes', async () => {
+test('non-200 and missing response body use distinct error codes', async () => {
     assertError(await run(attachment(10), {
         fetch: async () => new Response(null, { status: 403 }),
     }), 'http', /HTTP 403/);
     assertError(await run(attachment(10), {
-        fetch: async () => { throw new TypeError('Failed to fetch'); },
-    }), 'redirect');
-    assertError(await run(attachment(10), {
         fetch: async () => new Response(null),
     }), 'unsupported');
+});
+
+test('fetch TypeErrors report that a redirect or a lost connection may have occurred', async () => {
+    assertError(await run(attachment(10), {
+        fetch: async () => { throw new TypeError('Failed to fetch'); },
+    }), 'redirect', /^Couldn't fetch the attachment — you may have been signed out or lost the connection\. Reload the page and try again\.$/);
 });
 
 test('cross-origin attachment URLs are refused before fetch', async () => {

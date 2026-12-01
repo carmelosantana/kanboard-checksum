@@ -48,6 +48,11 @@
             while (true) {
                 const { done, value } = await reader.read();
                 if (done) break;
+                if (received + value.length > expectedSize) {
+                    // Cancellation may finish later. Report the size mismatch immediately.
+                    void reader.cancel().catch(() => {});
+                    throw new WorkerError('short', `The attachment is larger than expected: got more than ${expectedSize} bytes`);
+                }
                 for (let start = 0; start < value.length; start += CHUNK_BYTES) {
                     const chunk = value.subarray(start, start + CHUNK_BYTES);
                     sink.update(chunk);
@@ -60,8 +65,7 @@
         }
 
         if (received !== expectedSize) {
-            const cause = received < expectedSize ? 'ended early' : 'exceeded its stored size';
-            throw new WorkerError('short', `The attachment ${cause}: got ${received} of ${expectedSize} bytes`);
+            throw new WorkerError('short', `The attachment ended early: got ${received} of ${expectedSize} bytes`);
         }
         opts.progress(received, expectedSize);
     }
@@ -87,7 +91,7 @@
                 } catch (error) {
                     // Fetch exposes a refused redirect as a TypeError, just like a network failure.
                     if (!(error instanceof TypeError)) throw error;
-                    throw new WorkerError('redirect', 'You were signed out — reload the page');
+                    throw new WorkerError('redirect', "Couldn't fetch the attachment — you may have been signed out or lost the connection. Reload the page and try again.");
                 }
                 if (response.status !== 200) {
                     throw new WorkerError('http', `Couldn't read the attachment (HTTP ${response.status})`);
