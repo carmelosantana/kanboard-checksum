@@ -41,7 +41,7 @@ class Element {
     focus() {}
 }
 
-function setup({ attachment, clipboard, brokenWorker = false } = {}) {
+function setup({ attachment, clipboard, brokenWorker = false, lang = 'en-US' } = {}) {
     const nodes = new Map();
     const selection = { range: null, removeAllRanges() {}, addRange(range) { this.range = range; } };
     const root = new Element({
@@ -53,6 +53,7 @@ function setup({ attachment, clipboard, brokenWorker = false } = {}) {
         },
     });
     root.ownerDocument = {
+        documentElement: { lang },
         createRange: () => ({ selectNodeContents(node) { this.node = node; } }),
         getSelection: () => selection,
     };
@@ -246,12 +247,58 @@ test('an empty text box never starts a job and deleting text clears the results'
     assert.equal(page.workers.length, 1);
 });
 
-test('the attachment keeps its translated size label on load and a local file updates it', () => {
-    const page = setup({ attachment: { url: '/download', size: '12', sizeLabel: '12 octets' } });
-    assert.equal(page.el('[data-file-size]').textContent, '12 octets');
-    page.el('#checksum-file').files = [{ name: 'local.zip', size: 3 }];
-    page.el('#checksum-file').fire('change');
-    assert.equal(page.el('[data-file-size]').textContent, '3 bytes');
+test('the attachment keeps its server size label and local file sizes use the page language', () => {
+    const attachment = { url: '/download', size: '3145745', sizeLabel: '3,145,745 octets (3.0 MiB)' };
+    for (const [lang, expected] of [
+        ['en-US', '3,145,745 bytes (3.0 MiB)'],
+        ['de-DE', '3.145.745 bytes (3,0 MiB)'],
+    ]) {
+        const page = setup({ attachment, lang });
+        assert.equal(page.el('[data-file-size]').textContent, attachment.sizeLabel);
+        page.el('#checksum-file').files = [{ name: 'local.zip', size: 3145745 }];
+        page.el('#checksum-file').fire('change');
+        assert.equal(page.el('[data-file-size]').textContent, expected);
+        page.sources[2].fire('click');
+        assert.equal(page.el('[data-file-size]').textContent, attachment.sizeLabel);
+    }
+});
+
+test('clicking the active attachment retries after Cancel and after a read error', () => {
+    const page = setup({ attachment: { url: '/download', size: '12' } });
+    const button = page.sources[2];
+    const [first] = page.workers;
+    button.fire('click');
+    assert.equal(page.workers.length, 1);
+
+    page.el('[data-cancel]').fire('click');
+    assert.equal(first.terminated, true);
+    button.fire('click');
+    assert.equal(page.workers.length, 2, 'Cancel allows retrying the active attachment');
+    const second = page.workers[1];
+    assert.deepEqual(second.job, { ...first.job, run: second.job.run });
+    assert.notEqual(second.job.run, first.job.run);
+    assert.equal(page.el('[data-hash-status]').hidden, true);
+    first.emit({ type: 'error', code: 'read', message: 'Stale error' });
+    assert.equal(page.el('[data-hash-status]').hidden, true);
+
+    second.emit({ type: 'error', code: 'read', message: 'Read error' });
+    button.fire('click');
+    assert.equal(page.workers.length, 3, 'An error allows retrying the active attachment');
+    const third = page.workers[2];
+    assert.deepEqual(third.job, { ...first.job, run: third.job.run });
+    assert.notEqual(third.job.run, second.job.run);
+    assert.equal(page.el('[data-hash-status]').hidden, true);
+    third.emit({ type: 'result', digests: abc });
+    button.fire('click');
+    assert.equal(page.workers.length, 3);
+    assert.equal(page.el('#checksum-digest-sha256').textContent, sha256);
+});
+
+test('digest rows use a full-width value below the algorithm and Copy button on phones', () => {
+    const css = readFileSync(new URL('../../Assets/css/checksum.css', import.meta.url), 'utf8');
+    const phone = css.match(/@media\s*\(max-width:\s*40rem\)\s*\{([\s\S]*?)^\}/m)?.[1] ?? '';
+    assert.match(phone, /\[data-digests\][^{]*\btr\b[^{}]*\{[^}]*display:\s*grid/);
+    assert.match(phone, /\[data-digests\][^{]*\btd\b[^{}]*\{[^}]*grid-column:\s*1\s*\/\s*-1/);
 });
 
 test('exports the attribute selectors used by the binding', () => {

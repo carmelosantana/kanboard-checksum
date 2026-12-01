@@ -123,6 +123,9 @@
         const outputs = new Map(all(selectors.outputs).map(output => [output.id, output]));
         const attachmentSizeLabel = fileSize.textContent;
         const { sourceUrl, sourceName, sourceSize, workerUrl } = root.dataset;
+        const lang = root.ownerDocument.documentElement.lang || undefined;
+        const byteCount = new Intl.NumberFormat(lang, { useGrouping: true });
+        const mebibytes = new Intl.NumberFormat(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
         let run = 0;
         let timer = null;
@@ -261,7 +264,10 @@
             const file = source === 'file' ? localFile : null;
             fileDetails.hidden = !attachment && !file;
             fileName.textContent = attachment ? sourceName : file?.name ?? '';
-            const sizeLabel = attachment ? attachmentSizeLabel : (file ? file.size + ' bytes' : '');
+            let sizeLabel = attachment ? attachmentSizeLabel : '';
+            if (file) {
+                sizeLabel = `${byteCount.format(file.size)} bytes (${mebibytes.format(file.size / 1048576)} MiB)`;
+            }
             if (sizeLabel !== fileSize.textContent) fileSize.textContent = sizeLabel;
 
             if (attachment) {
@@ -338,7 +344,8 @@
         }
         for (const button of sources) {
             button.addEventListener('click', () => {
-                if (button.dataset.source !== source) changeSource(button.dataset.source);
+                const canRetry = worker === null && timer === null && digests === null;
+                if (button.dataset.source !== source || canRetry) changeSource(button.dataset.source);
             });
         }
         for (const button of formats) {

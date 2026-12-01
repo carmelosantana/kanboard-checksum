@@ -48,7 +48,7 @@ class ChecksumControllerTest extends Base
 
         $taskFiles = $this->container['taskFileModel'];
         $projectFiles = $this->container['projectFileModel'];
-        $this->taskFile = $taskFiles->create($this->task, self::TASK_NAME, 'tasks/release', 42);
+        $this->taskFile = $taskFiles->create($this->task, self::TASK_NAME, 'tasks/release', 3145745);
         $this->projectFile = $projectFiles->create($this->project, self::PROJECT_NAME, 'projects/release', 0);
         $this->otherTaskFile = $taskFiles->create($this->otherTask, 'other-task.zip', 'tasks/other', 10);
         $this->otherProjectFile = $projectFiles->create($this->otherProject, 'other-project.zip', 'projects/other', 20);
@@ -138,9 +138,9 @@ class ChecksumControllerTest extends Base
     {
         $this->assertSame($this->taskFile, $this->projectFile);
         foreach ([
-            ['file_task', 'task_id', $this->task, self::TASK_NAME, 42, 'tasks/release'],
-            ['file_project', 'project_id', $this->project, self::PROJECT_NAME, 0, 'projects/release'],
-        ] as [$parameter, $downloadParameter, $parent, $name, $size, $path]) {
+            ['file_task', 'task_id', $this->task, self::TASK_NAME, 3145745, '3,145,745 bytes (3.0 MiB)', 'tasks/release'],
+            ['file_project', 'project_id', $this->project, self::PROJECT_NAME, 0, '0 bytes (0.0 MiB)', 'projects/release'],
+        ] as [$parameter, $downloadParameter, $parent, $name, $size, $sizeLabel, $path]) {
             [$source, $fragment] = $this->show([$parameter => (string) $parent, 'file' => (string) $this->taskFile]);
             $url = $this->container['helper']->url->to('FileViewerController', 'download', [
                 $downloadParameter => $parent, 'file_id' => $this->taskFile, 'etag' => md5($path),
@@ -150,6 +150,7 @@ class ChecksumControllerTest extends Base
             $dom = $this->parse($fragment);
             $this->assertSame($name, $dom->evaluate('string(//*[@data-source-name]/@data-source-name)'));
             $this->assertSame((string) $size, $dom->evaluate('string(//*[@data-source-name]/@data-source-size)'));
+            $this->assertSame($sizeLabel, $dom->evaluate('normalize-space(//*[@data-file-size])'));
             $this->assertSame($url, $dom->evaluate('string(//*[@data-source-name]/@data-source-url)'));
             $this->assertStringContainsString('data-source-url="'.htmlspecialchars($url, ENT_QUOTES, 'UTF-8').'"', $fragment);
             $this->assertStringContainsString('data-source-name="'.htmlspecialchars($name, ENT_QUOTES, 'UTF-8').'"', $fragment);

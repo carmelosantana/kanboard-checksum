@@ -59,7 +59,11 @@ $algorithms = [
 
         <div data-file-details<?= $attachment ? '' : ' hidden' ?>>
             <span data-file-name><?= $sourceName ?></span>
-            <span data-file-size><?= $attachment ? $this->text->e(t('%s bytes', $source['size'])) : '' ?></span>
+            <span data-file-size>
+                <?php if ($attachment): ?>
+                    <?= $this->text->e(t('%s bytes', number_format($source['size']))) ?> (<?= number_format($source['size'] / 1048576, 1) ?> MiB)
+                <?php endif ?>
+            </span>
         </div>
         <div data-hash-progress hidden>
             <progress data-progress max="100" value="0" aria-label="<?= $this->text->e(t('Hashing progress')) ?>"></progress>
@@ -73,7 +77,7 @@ $algorithms = [
             <button type="button" data-format="HEX" aria-pressed="false">HEX</button>
             <button type="button" data-format="base64" aria-pressed="false">base64</button>
         </div>
-        <table data-digests>
+        <table data-digests role="table">
             <thead>
                 <tr>
                     <th scope="col"><?= t('Algorithm') ?></th>
@@ -81,12 +85,12 @@ $algorithms = [
                     <th scope="col"><?= t('Copy') ?></th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
                 <?php foreach ($algorithms as $key => $algorithm): ?>
-                    <tr data-algorithm="<?= $key ?>">
-                        <th scope="row"><?= $algorithm ?></th>
-                        <td><pre><output data-copy-output id="checksum-digest-<?= $key ?>"></output></pre></td>
-                        <td>
+                    <tr data-algorithm="<?= $key ?>" role="row">
+                        <th scope="row" role="rowheader"><?= $algorithm ?></th>
+                        <td role="cell"><pre><output data-copy-output id="checksum-digest-<?= $key ?>"></output></pre></td>
+                        <td role="cell">
                             <?php // Checksum owns copy (data-checksum-copy, not data-copy) because Harbor's copy handler fails silently without a clipboard — Kanboard #7741. Switch to data-copy once Checksum's Harbor min_version includes the fix. ?>
                             <button type="button" data-slot="copy-button" data-checksum-copy=""
                                     data-copy-target="checksum-digest-<?= $key ?>" disabled><?= t('Copy') ?></button>
