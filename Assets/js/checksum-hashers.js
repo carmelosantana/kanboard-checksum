@@ -43,8 +43,8 @@
                 for (; offset + blockSize <= length; offset += blockSize) {
                     compress(view, offset);
                 }
-                buffer.set(bytes.subarray(offset), 0);
                 buffered = length - offset;
+                if (buffered !== 0) buffer.set(bytes.subarray(offset), 0);
             },
 
             digest() {
@@ -103,7 +103,7 @@
 
     const MD5_ROTATIONS = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
     // RFC 1321, floor(2^32 × abs(sin(i + 1))).
-    const MD5_K = [
+    const MD5_K = new Int32Array([
         0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee, 0xf57c0faf, 0x4787c62a, 0xa8304613, 0xfd469501,
         0x698098d8, 0x8b44f7af, 0xffff5bb1, 0x895cd7be, 0x6b901122, 0xfd987193, 0xa679438e, 0x49b40821,
         0xf61e2562, 0xc040b340, 0x265e5a51, 0xe9b6c7aa, 0xd62f105d, 0x02441453, 0xd8a1e681, 0xe7d3fbc8,
@@ -112,28 +112,45 @@
         0x289b7ec6, 0xeaa127fa, 0xd4ef3085, 0x04881d05, 0xd9d4d039, 0xe6db99e5, 0x1fa27cf8, 0xc4ac5665,
         0xf4292244, 0x432aff97, 0xab9423a7, 0xfc93a039, 0x655b59c3, 0x8f0ccc92, 0xffeff47d, 0x85845dd1,
         0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1, 0xf7537e82, 0xbd3af235, 0x2ad7d2bb, 0xeb86d391,
-    ];
+    ]);
 
     function md5() {
         const state = new Uint32Array([0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476]);
         const words = new Uint32Array(16);
         return blockHasher(64, 8, true, (view, offset) => {
             for (let i = 0; i < 16; i++) words[i] = view.getUint32(offset + i * 4, true);
-            let [a, b, c, d] = state;
-            for (let i = 0; i < 64; i++) {
-                const round = i >>> 4;
-                let f, index;
-                switch (round) {
-                    case 0: f = (b & c) | (~b & d); index = i; break;
-                    case 1: f = (d & b) | (~d & c); index = (5 * i + 1) & 15; break;
-                    case 2: f = b ^ c ^ d; index = (3 * i + 5) & 15; break;
-                    case 3: f = c ^ (b | ~d); index = (7 * i) & 15; break;
-                }
-                const sum = (a + f + MD5_K[i] + words[index]) >>> 0;
+            let a = state[0], b = state[1], c = state[2], d = state[3];
+            for (let i = 0; i < 16; i++) {
+                const f = choose(b, c, d);
+                const sum = (a + f + MD5_K[i] + words[i]) >>> 0;
                 a = d;
                 d = c;
                 c = b;
-                b = (b + rotl(sum, MD5_ROTATIONS[round * 4 + (i & 3)])) >>> 0;
+                b = (b + rotl(sum, MD5_ROTATIONS[(i & 3)])) >>> 0;
+            }
+            for (let i = 16; i < 32; i++) {
+                const f = choose(d, b, c);
+                const sum = (a + f + MD5_K[i] + words[(5 * i + 1) & 15]) >>> 0;
+                a = d;
+                d = c;
+                c = b;
+                b = (b + rotl(sum, MD5_ROTATIONS[4 + (i & 3)])) >>> 0;
+            }
+            for (let i = 32; i < 48; i++) {
+                const f = b ^ c ^ d;
+                const sum = (a + f + MD5_K[i] + words[(3 * i + 5) & 15]) >>> 0;
+                a = d;
+                d = c;
+                c = b;
+                b = (b + rotl(sum, MD5_ROTATIONS[8 + (i & 3)])) >>> 0;
+            }
+            for (let i = 48; i < 64; i++) {
+                const f = c ^ (b | ~d);
+                const sum = (a + f + MD5_K[i] + words[(7 * i) & 15]) >>> 0;
+                a = d;
+                d = c;
+                c = b;
+                b = (b + rotl(sum, MD5_ROTATIONS[12 + (i & 3)])) >>> 0;
             }
             state[0] = (state[0] + a) >>> 0;
             state[1] = (state[1] + b) >>> 0;
@@ -150,7 +167,7 @@
             for (let i = 16; i < 80; i++) {
                 words[i] = rotl(words[i - 3] ^ words[i - 8] ^ words[i - 14] ^ words[i - 16], 1);
             }
-            let [a, b, c, d, e] = state;
+            let a = state[0], b = state[1], c = state[2], d = state[3], e = state[4];
             for (let i = 0; i < 80; i++) {
                 let f, k;
                 if (i < 20) {
@@ -198,7 +215,7 @@
         0xcbbb9d5d, 0xc1059ed8, 0x629a292a, 0x367cd507, 0x9159015a, 0x3070dd17, 0x152fecd8, 0xf70e5939,
         0x67332667, 0xffc00b31, 0x8eb44a87, 0x68581511, 0xdb0c2e0d, 0x64f98fa7, 0x47b5481d, 0xbefa4fa4,
     ];
-    const SHA512_K = [
+    const SHA512_K = new Int32Array([
         0x428a2f98, 0xd728ae22, 0x71374491, 0x23ef65cd, 0xb5c0fbcf, 0xec4d3b2f, 0xe9b5dba5, 0x8189dbbc,
         0x3956c25b, 0xf348b538, 0x59f111f1, 0xb605d019, 0x923f82a4, 0xaf194f9b, 0xab1c5ed5, 0xda6d8118,
         0xd807aa98, 0xa3030242, 0x12835b01, 0x45706fbe, 0x243185be, 0x4ee4b28c, 0x550c7dc3, 0xd5ffb4e2,
@@ -219,7 +236,7 @@
         0x06f067aa, 0x72176fba, 0x0a637dc5, 0xa2c898a6, 0x113f9804, 0xbef90dae, 0x1b710b35, 0x131c471b,
         0x28db77f5, 0x23047d84, 0x32caab7b, 0x40c72493, 0x3c9ebe0a, 0x15c9bebc, 0x431d67c4, 0x9c100d4c,
         0x4cc5d4be, 0xcb3e42b6, 0x597f299c, 0xfc657e2a, 0x5fcb6fab, 0x3ad6faec, 0x6c44198c, 0x4a475817,
-    ];
+    ]);
 
     // SHA-256 takes the first 32 fractional bits of the same roots.
     const SHA256_IV = SHA512_IV.filter((_, i) => i % 2 === 0);
@@ -236,7 +253,8 @@
                 const sigma1 = rotr(y, 17) ^ rotr(y, 19) ^ (y >>> 10);
                 words[i] = (words[i - 16] + sigma0 + words[i - 7] + sigma1) >>> 0;
             }
-            let [a, b, c, d, e, f, g, h] = state;
+            let a = state[0], b = state[1], c = state[2], d = state[3];
+            let e = state[4], f = state[5], g = state[6], h = state[7];
             for (let i = 0; i < 64; i++) {
                 const sigma1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
                 const t1 = (h + sigma1 + choose(e, f, g) + SHA256_K[i] + words[i]) >>> 0;
@@ -273,9 +291,10 @@
         const words = new Uint32Array(160);
 
         function addToState(index, high, low) {
-            const sum = state[index + 1] + low;
-            state[index] = (state[index] + high + Math.floor(sum / WORD_RANGE)) >>> 0;
-            state[index + 1] = sum >>> 0;
+            const previousLow = state[index + 1];
+            const sumLow = (previousLow + low) >>> 0;
+            state[index] = (state[index] + high + (sumLow < previousLow)) >>> 0;
+            state[index + 1] = sumLow;
         }
 
         return blockHasher(128, 16, false, (view, offset) => {
@@ -288,30 +307,40 @@
                 const sigma0Low = rotrHalf(xLow, xHigh, 1) ^ rotrHalf(xLow, xHigh, 8) ^ rotrHalf(xLow, xHigh, 7);
                 const sigma1High = rotrHalf(yHigh, yLow, 19) ^ rotrHalf(yLow, yHigh, 29) ^ (yHigh >>> 6);
                 const sigma1Low = rotrHalf(yLow, yHigh, 19) ^ rotrHalf(yHigh, yLow, 29) ^ rotrHalf(yLow, yHigh, 6);
-                const sum = words[i - 31] + (sigma0Low >>> 0) + words[i - 13] + (sigma1Low >>> 0);
-                words[i] = (words[i - 32] + sigma0High + words[i - 14] + sigma1High + Math.floor(sum / WORD_RANGE)) >>> 0;
-                words[i + 1] = sum >>> 0;
+                const firstLow = words[i - 31];
+                const sum1 = (firstLow + sigma0Low) >>> 0;
+                const sum2 = (sum1 + words[i - 13]) >>> 0;
+                const sum3 = (sum2 + sigma1Low) >>> 0;
+                const carry = (sum1 < firstLow) + (sum2 < sum1) + (sum3 < sum2);
+                words[i] = (words[i - 32] + sigma0High + words[i - 14] + sigma1High + carry) >>> 0;
+                words[i + 1] = sum3;
             }
 
-            let [
-                aHigh, aLow, bHigh, bLow, cHigh, cLow, dHigh, dLow,
-                eHigh, eLow, fHigh, fLow, gHigh, gLow, hHigh, hLow,
-            ] = state;
+            let aHigh = state[0], aLow = state[1];
+            let bHigh = state[2], bLow = state[3];
+            let cHigh = state[4], cLow = state[5];
+            let dHigh = state[6], dLow = state[7];
+            let eHigh = state[8], eLow = state[9];
+            let fHigh = state[10], fLow = state[11];
+            let gHigh = state[12], gLow = state[13];
+            let hHigh = state[14], hLow = state[15];
             for (let i = 0; i < words.length; i += 2) {
                 const sigma1High = rotrHalf(eHigh, eLow, 14) ^ rotrHalf(eHigh, eLow, 18) ^ rotrHalf(eLow, eHigh, 9);
                 const sigma1Low = rotrHalf(eLow, eHigh, 14) ^ rotrHalf(eLow, eHigh, 18) ^ rotrHalf(eHigh, eLow, 9);
                 const chooseHigh = choose(eHigh, fHigh, gHigh);
                 const chooseLow = choose(eLow, fLow, gLow);
-                // Sum low halves as unsigned numbers so the quotient gives the carry.
-                const t1Sum = hLow + (sigma1Low >>> 0) + (chooseLow >>> 0) + SHA512_K[i + 1] + words[i + 1];
-                const t1High = (hHigh + sigma1High + chooseHigh + SHA512_K[i] + words[i] + Math.floor(t1Sum / WORD_RANGE)) >>> 0;
-                const t1Low = t1Sum >>> 0;
+                // An unsigned low half that wraps below its previous value carries into the high half.
+                const sum1 = (hLow + sigma1Low) >>> 0;
+                const sum2 = (sum1 + chooseLow) >>> 0;
+                const sum3 = (sum2 + SHA512_K[i + 1]) >>> 0;
+                const t1Low = (sum3 + words[i + 1]) >>> 0;
+                const carry = (sum1 < hLow) + (sum2 < sum1) + (sum3 < sum2) + (t1Low < sum3);
+                const t1High = (hHigh + sigma1High + chooseHigh + SHA512_K[i] + words[i] + carry) >>> 0;
 
                 const sigma0High = rotrHalf(aHigh, aLow, 28) ^ rotrHalf(aLow, aHigh, 2) ^ rotrHalf(aLow, aHigh, 7);
                 const sigma0Low = rotrHalf(aLow, aHigh, 28) ^ rotrHalf(aHigh, aLow, 2) ^ rotrHalf(aHigh, aLow, 7);
-                const t2Sum = (sigma0Low >>> 0) + (majority(aLow, bLow, cLow) >>> 0);
-                const t2High = (sigma0High + majority(aHigh, bHigh, cHigh) + Math.floor(t2Sum / WORD_RANGE)) >>> 0;
-                const t2Low = t2Sum >>> 0;
+                const t2Low = (sigma0Low + majority(aLow, bLow, cLow)) >>> 0;
+                const t2High = (sigma0High + majority(aHigh, bHigh, cHigh) + (t2Low < (sigma0Low >>> 0))) >>> 0;
 
                 hHigh = gHigh;
                 hLow = gLow;
@@ -319,18 +348,16 @@
                 gLow = fLow;
                 fHigh = eHigh;
                 fLow = eLow;
-                const eSum = dLow + t1Low;
-                eHigh = (dHigh + t1High + Math.floor(eSum / WORD_RANGE)) >>> 0;
-                eLow = eSum >>> 0;
+                eLow = (dLow + t1Low) >>> 0;
+                eHigh = (dHigh + t1High + (eLow < dLow)) >>> 0;
                 dHigh = cHigh;
                 dLow = cLow;
                 cHigh = bHigh;
                 cLow = bLow;
                 bHigh = aHigh;
                 bLow = aLow;
-                const aSum = t1Low + t2Low;
-                aHigh = (t1High + t2High + Math.floor(aSum / WORD_RANGE)) >>> 0;
-                aLow = aSum >>> 0;
+                aLow = (t1Low + t2Low) >>> 0;
+                aHigh = (t1High + t2High + (aLow < t1Low)) >>> 0;
             }
             addToState(0, aHigh, aLow);
             addToState(2, bHigh, bLow);
@@ -358,9 +385,11 @@
         const hasher = {
             update(bytes) {
                 requireOpen(finalized);
+                let remainder = state;
                 for (let i = 0; i < bytes.length; i++) {
-                    state = (state >>> 8) ^ CRC32_TABLE[(state ^ bytes[i]) & 0xff];
+                    remainder = (remainder >>> 8) ^ CRC32_TABLE[(remainder ^ bytes[i]) & 0xff];
                 }
+                state = remainder;
             },
             digest() {
                 requireOpen(finalized);
@@ -401,10 +430,12 @@
     }
 
     function _withLength(hasher, bytesSoFar, observePadding) {
+        const setLength = lengthSeams.get(hasher);
+        if (!setLength) throw new RangeError('_withLength takes a single hasher');
         if (!Number.isSafeInteger(bytesSoFar) || bytesSoFar < 0) {
             throw new RangeError('Expected a nonnegative safe byte count');
         }
-        lengthSeams.get(hasher)(bytesSoFar, observePadding);
+        setLength(bytesSoFar, observePadding);
         return hasher;
     }
 

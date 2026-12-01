@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
+import * as zlib from 'node:zlib';
 
 const require = createRequire(import.meta.url);
 const { ALGORITHMS, create, createAll, _withLength } = require('../../Assets/js/checksum-hashers.js');
@@ -63,7 +64,9 @@ for (const vector of vectors) {
         const random = randomFrom(seed);
         chunked.update(padded.subarray(7, 7));
         for (let offset = 0; offset < input.length;) {
-            const end = Math.min(offset + 1 + random() % 8192, input.length);
+            const remaining = input.length - offset;
+            const maxChunk = Math.min(8192, Math.max(1, remaining - 1));
+            const end = offset + 1 + random() % maxChunk;
             chunked.update(padded.subarray(7 + offset, 7 + end));
             chunked.update(padded.subarray(7 + end, 7 + end));
             offset = end;
@@ -87,7 +90,14 @@ for (const vector of vectors) {
     }
 }
 
-test(`64 random buffers up to 4 MiB against node:crypto (seed 0x${seed.toString(16)})`, () => {
+test('three consecutive sub-block updates preserve buffered bytes', () => {
+    const hasher = createAll();
+    for (const byte of Buffer.from('abc')) hasher.update(Uint8Array.of(byte));
+    checkVector(hasher, vectors.find(vector => vector.id === 'abc'), 'three updates');
+});
+
+test(`64 random buffers up to 4 MiB against Node oracles (seed 0x${seed.toString(16)})`, t => {
+    if (!zlib.crc32) t.diagnostic('CRC32 oracle skipped because node:zlib lacks crc32');
     const random = randomFrom(seed);
     const maxBytes = 4 * 1024 * 1024;
     for (let sample = 0; sample < 64; sample++) {
@@ -105,7 +115,22 @@ test(`64 random buffers up to 4 MiB against node:crypto (seed 0x${seed.toString(
             assert.equal(hex(digests[algorithm]), createHash(algorithm).update(input).digest('hex'),
                 `sample ${sample}, ${input.length} bytes, ${algorithm}`);
         }
+        if (zlib.crc32) {
+            assert.equal(Buffer.from(digests.crc32).readUInt32BE(), zlib.crc32(input),
+                `sample ${sample}, ${input.length} bytes, crc32`);
+        }
     }
+});
+
+test('createAll hashes 64 MiB in 1 MiB updates in under 4 seconds', t => {
+    const chunk = new Uint8Array(1024 * 1024).fill(0x61);
+    const started = performance.now();
+    const hasher = createAll();
+    for (let i = 0; i < 64; i++) hasher.update(chunk);
+    hasher.digest();
+    const seconds = (performance.now() - started) / 1000;
+    t.diagnostic(`${(64 / seconds).toFixed(2)} MiB/s across all six algorithms`);
+    assert.ok(seconds < 4, `64 MiB took ${seconds.toFixed(2)} s`);
 });
 
 for (const algorithm of names) {
@@ -165,4 +190,11 @@ test('createAll rejects digest and updates after finalization', () => {
     hasher.digest();
     assert.throws(() => hasher.digest());
     assert.throws(() => hasher.update(new Uint8Array()));
+});
+
+test('_withLength requires a single hasher', () => {
+    assert.throws(() => _withLength(createAll(), 1), {
+        name: 'RangeError',
+        message: '_withLength takes a single hasher',
+    });
 });
