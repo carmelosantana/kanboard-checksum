@@ -1,0 +1,18 @@
+{
+    "name": "Checksum",
+    "description": "Hash, verify checksums, encode and decode — in the browser, for text, files and attachments.",
+    "version": "1.0.0",
+    "author": "Carmelo Santana",
+    "license": "MIT",
+    "homepage": "https://github.com/carmelosantana/kanboard-checksum",
+    "kanboard_version": ">=1.2.47",
+    "php_version": ">=8.4",
+    "requires": [],
+    "recommends": [
+        {
+            "plugin": "Harbor",
+            "min_version": "2.5.0",
+            "reason": "kit components, action registry and phone Apps entry"
+        }
+    ]
+}
