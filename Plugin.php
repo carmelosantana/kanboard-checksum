@@ -3,11 +3,15 @@
 namespace Kanboard\Plugin\Checksum;
 
 use Kanboard\Core\Plugin\Base;
+use Kanboard\Core\Security\Role;
+use Kanboard\Plugin\Checksum\Helper\ChecksumHelper;
 
 class Plugin extends Base
 {
     public function initialize()
     {
+        $this->applicationAccessMap->add('ChecksumController', 'show', Role::APP_USER);
+        $this->helper->register('checksum', ChecksumHelper::class);
     }
 
     public function getPluginName()
