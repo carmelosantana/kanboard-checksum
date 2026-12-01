@@ -3,15 +3,52 @@
 
     const codecs = typeof module === 'undefined' ? global.ChecksumCodecs : require('./checksum-codecs.js');
     const algorithms = {
-        md5: 'MD5',
-        sha1: 'SHA-1',
-        sha256: 'SHA-256',
-        sha384: 'SHA-384',
-        sha512: 'SHA-512',
-        crc32: 'CRC32',
+        md5: { label: 'MD5', width: 16 },
+        sha1: { label: 'SHA-1', width: 20 },
+        sha256: { label: 'SHA-256', width: 32 },
+        sha384: { label: 'SHA-384', width: 48 },
+        sha512: { label: 'SHA-512', width: 64 },
+        crc32: { label: 'CRC32', width: 4 },
     };
     const trust = "This file matches the checksum you supplied. A match doesn't show who made the file — get the checksum from a source you trust. MD5, SHA-1 and CRC32 only catch accidents, not tampering.";
     const workerUnavailable = "This browser can't run Checksum's hashing worker";
+
+    // Keep this registry JSON-compatible for the template contract test.
+    const selectors = {
+        "root": "[id=\"checksum\"]",
+        "tabs": "[data-tab]",
+        "sources": "[data-source]",
+        "formats": "[data-format]",
+        "directions": "[data-direction]",
+        "sourcePanels": "[data-source-panel]",
+        "rows": "[data-algorithm]",
+        "textInput": "[id=\"checksum-text\"]",
+        "fileInput": "[id=\"checksum-file\"]",
+        "expected": "[id=\"checksum-expected\"]",
+        "hashPanel": "[id=\"checksum-hash-panel\"]",
+        "codecPanel": "[id=\"checksum-codec-panel\"]",
+        "verifyPanel": "[data-verify]",
+        "verdictBox": "[data-verdict]",
+        "verdictTitle": "[data-verdict-title]",
+        "verdictBody": "[data-verdict-body]",
+        "fileDetails": "[data-file-details]",
+        "fileName": "[data-file-name]",
+        "fileSize": "[data-file-size]",
+        "progressBlock": "[data-hash-progress]",
+        "progress": "[data-progress]",
+        "hashStatus": "[data-hash-status]",
+        "download": "[data-download]",
+        "codec": "[id=\"checksum-codec\"]",
+        "codecInput": "[id=\"checksum-codec-input\"]",
+        "codecOutput": "[id=\"checksum-codec-output\"]",
+        "codecStatus": "[data-codec-status]",
+        "swap": "[data-swap]",
+        "copyStatus": "[data-copy-status]",
+        "copies": "[data-copy-target]",
+        "outputs": "[data-copy-output]",
+        "dropZone": "[data-drop-zone]",
+        "cancel": "[data-cancel]"
+    };
 
     function compare(digests, expected) {
         if (!expected.trim()) {
@@ -26,17 +63,23 @@
         }
 
         const { bytes, algorithm } = parsed;
+        if (algorithm && bytes.length !== algorithms[algorithm].width) {
+            const { label, width } = algorithms[algorithm];
+            return {
+                tone: 'error', title: `That's ${bytes.length} bytes; ${label} checksums are ${width} bytes.`, body: '',
+            };
+        }
         const candidates = algorithm ? [algorithm] : codecs.identify(bytes.length);
         const hex = codecs.toHex(bytes);
         const match = candidates.find(name => digests[name] === hex);
         if (match) {
             return {
-                tone: 'success', title: 'Checksum matches — ' + algorithms[match], body: trust, match,
+                tone: 'success', title: 'Checksum matches — ' + algorithms[match].label, body: trust, match,
             };
         }
         return {
             tone: 'error', title: 'Checksum differs',
-            body: 'Compared against ' + candidates.map(name => algorithms[name]).join(', ') + '.',
+            body: 'Compared against ' + candidates.map(name => algorithms[name].label).join(', ') + '.',
         };
     }
 
@@ -48,36 +91,37 @@
     function create({ root, Worker, setTimeout, clearTimeout, clipboard }) {
         const find = selector => root.querySelector(selector);
         const all = selector => Array.from(root.querySelectorAll(selector));
-        const tabs = all('[data-tab]');
-        const sources = all('[data-source]');
-        const formats = all('[data-format]');
-        const directions = all('[data-direction]');
-        const sourcePanels = all('[data-source-panel]');
-        const rows = all('[data-algorithm]');
-        const textInput = find('#checksum-text');
-        const fileInput = find('#checksum-file');
-        const expected = find('#checksum-expected');
-        const hashPanel = find('#checksum-hash-panel');
-        const codecPanel = find('#checksum-codec-panel');
-        const verifyPanel = find('[data-verify]');
-        const verdictBox = find('[data-verdict]');
-        const verdictTitle = find('[data-verdict-title]');
-        const verdictBody = find('[data-verdict-body]');
-        const fileDetails = find('[data-file-details]');
-        const fileName = find('[data-file-name]');
-        const fileSize = find('[data-file-size]');
-        const progressBlock = find('[data-hash-progress]');
-        const progress = find('progress');
-        const hashStatus = find('[data-hash-status]');
-        const download = find('[data-download]');
-        const codec = find('#checksum-codec');
-        const codecInput = find('#checksum-codec-input');
-        const codecOutput = find('#checksum-codec-output');
-        const codecStatus = find('[data-codec-status]');
-        const swap = find('[data-swap]');
-        const copyStatus = find('[data-copy-status]');
-        const copies = new Map(all('[data-copy-target]').map(button => [button.dataset.copyTarget, button]));
-        const outputs = new Map([...copies.keys()].map(id => [id, find('#' + id)]));
+        const tabs = all(selectors.tabs);
+        const sources = all(selectors.sources);
+        const formats = all(selectors.formats);
+        const directions = all(selectors.directions);
+        const sourcePanels = all(selectors.sourcePanels);
+        const rows = all(selectors.rows);
+        const textInput = find(selectors.textInput);
+        const fileInput = find(selectors.fileInput);
+        const expected = find(selectors.expected);
+        const hashPanel = find(selectors.hashPanel);
+        const codecPanel = find(selectors.codecPanel);
+        const verifyPanel = find(selectors.verifyPanel);
+        const verdictBox = find(selectors.verdictBox);
+        const verdictTitle = find(selectors.verdictTitle);
+        const verdictBody = find(selectors.verdictBody);
+        const fileDetails = find(selectors.fileDetails);
+        const fileName = find(selectors.fileName);
+        const fileSize = find(selectors.fileSize);
+        const progressBlock = find(selectors.progressBlock);
+        const progress = find(selectors.progress);
+        const hashStatus = find(selectors.hashStatus);
+        const download = find(selectors.download);
+        const codec = find(selectors.codec);
+        const codecInput = find(selectors.codecInput);
+        const codecOutput = find(selectors.codecOutput);
+        const codecStatus = find(selectors.codecStatus);
+        const swap = find(selectors.swap);
+        const copyStatus = find(selectors.copyStatus);
+        const copies = new Map(all(selectors.copies).map(button => [button.dataset.copyTarget, button]));
+        const outputs = new Map(all(selectors.outputs).map(output => [output.id, output]));
+        const attachmentSizeLabel = fileSize.textContent;
         const { sourceUrl, sourceName, sourceSize, workerUrl } = root.dataset;
 
         let run = 0;
@@ -111,7 +155,7 @@
         function setOutput(id, value) {
             outputs.get(id).textContent = value;
             const button = copies.get(id);
-            button.dataset.copy = value;
+            button.dataset.checksumCopy = value;
             button.disabled = value === '';
         }
 
@@ -207,7 +251,7 @@
             }, 150);
         }
 
-        function changeSource(next, hashText = false) {
+        function changeSource(next) {
             clearHash();
             source = next;
             pressed(sources, 'source', source);
@@ -217,8 +261,8 @@
             const file = source === 'file' ? localFile : null;
             fileDetails.hidden = !attachment && !file;
             fileName.textContent = attachment ? sourceName : file?.name ?? '';
-            const rawSize = attachment ? sourceSize : file?.size;
-            fileSize.textContent = rawSize === undefined || rawSize === '' ? '' : rawSize + ' bytes';
+            const sizeLabel = attachment ? attachmentSizeLabel : (file ? file.size + ' bytes' : '');
+            if (sizeLabel !== fileSize.textContent) fileSize.textContent = sizeLabel;
 
             if (attachment) {
                 const size = Number(sourceSize);
@@ -229,7 +273,7 @@
                 start({ kind: 'url', url: sourceUrl, size }, run);
             } else if (file) {
                 start({ kind: 'blob', blob: file }, run);
-            } else if (source === 'text' && (hashText || textInput.value)) {
+            } else if (source === 'text' && textInput.value) {
                 queueText();
             }
         }
@@ -309,7 +353,7 @@
             button.addEventListener('click', () => changeDirection(button.dataset.direction));
         }
 
-        textInput.addEventListener('input', () => changeSource('text', true));
+        textInput.addEventListener('input', () => changeSource('text'));
         expected.addEventListener('input', renderVerdict);
         fileInput.addEventListener('change', () => {
             const file = fileInput.files[0];
@@ -319,7 +363,7 @@
                 changeSource('file');
             }
         });
-        const dropZone = find('[data-drop-zone]');
+        const dropZone = find(selectors.dropZone);
         dropZone.addEventListener('dragover', event => event.preventDefault());
         dropZone.addEventListener('drop', event => {
             event.preventDefault();
@@ -329,7 +373,7 @@
                 changeSource('file');
             }
         });
-        find('[data-cancel]').addEventListener('click', () => {
+        find(selectors.cancel).addEventListener('click', () => {
             clearHash();
             status(hashStatus, 'Cancelled');
         });
@@ -341,38 +385,37 @@
             changeDirection(direction === 'encode' ? 'decode' : 'encode');
         });
 
-        if (root.classList.contains('checksum--no-harbor')) {
-            for (const [id, button] of copies) {
-                button.addEventListener('click', async event => {
-                    // Older Harbor versions can still delegate copy clicks from document.
-                    event.stopPropagation();
-                    if (button.disabled) return;
-                    const attempt = ++copyAttempt;
-                    const value = button.dataset.copy;
+        for (const [id, button] of copies) {
+            button.addEventListener('click', async () => {
+                if (button.disabled) return;
+                const attempt = ++copyAttempt;
+                if (clipboard) {
                     try {
-                        await clipboard.writeText(value);
+                        await clipboard.writeText(button.dataset.checksumCopy);
                         if (attempt === copyAttempt) status(copyStatus, 'Copied');
+                        return;
                     } catch {
-                        if (attempt !== copyAttempt) return;
-                        const selection = root.ownerDocument.getSelection();
-                        const range = root.ownerDocument.createRange();
-                        range.selectNodeContents(outputs.get(id));
-                        selection?.removeAllRanges();
-                        selection?.addRange(range);
-                        status(copyStatus, 'Press Ctrl+C to copy');
+                        // Select the output for manual copying when clipboard access is denied.
                     }
-                });
-            }
+                }
+                if (attempt !== copyAttempt) return;
+                const selection = root.ownerDocument.getSelection();
+                const range = root.ownerDocument.createRange();
+                range.selectNodeContents(outputs.get(id));
+                selection?.removeAllRanges();
+                selection?.addRange(range);
+                status(copyStatus, 'Press Ctrl+C to copy');
+            });
         }
 
         changeSource(sourceUrl ? 'attachment' : 'text');
         renderCodec();
     }
 
-    const api = { create, verdict };
+    const api = { create, verdict, SELECTORS: Object.freeze(Object.values(selectors)) };
     if (typeof module !== 'undefined') module.exports = api;
     global.ChecksumPage = api;
-    const root = global.document?.getElementById('checksum');
+    const root = global.document?.querySelector(selectors.root);
     if (root) {
         create({
             root, Worker: global.Worker, clipboard: global.navigator.clipboard,

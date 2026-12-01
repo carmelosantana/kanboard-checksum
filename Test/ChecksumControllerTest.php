@@ -100,6 +100,35 @@ class ChecksumControllerTest extends Base
         $this->assertSame(0, $dom->query('//script[not(@src)]')->length);
     }
 
+    public function testCopyButtonsExposeOnlyChecksumCopyValues(): void
+    {
+        [, $fragment] = $this->show([]);
+        $dom = $this->parse($fragment);
+        $this->assertSame(0, $dom->query('//*[@data-copy]')->length);
+        $buttons = $dom->query('//button[@data-slot="copy-button" and @data-checksum-copy="" and @data-copy-target]');
+        $this->assertSame(7, $buttons->length);
+        foreach ($buttons as $button) {
+            $id = $button->getAttribute('data-copy-target');
+            $this->assertSame(1, $dom->query('//*[@data-copy-output and @id="'.$id.'"]')->length, $id);
+        }
+    }
+
+    public function testPageBindingSelectorsMatchRenderedMarkup(): void
+    {
+        [, $fragment] = $this->show([]);
+        $dom = $this->parse($fragment);
+        // Read the literal selector registry without requiring Node in the PHP harness.
+        $script = file_get_contents(__DIR__.'/../Assets/js/checksum.js');
+        $this->assertSame(1, preg_match('/const selectors = (\{[^\n]*\n.*?^    \});/ms', $script, $match));
+        $selectors = json_decode($match[1], true, 512, JSON_THROW_ON_ERROR);
+        $this->assertNotEmpty($selectors);
+        foreach ($selectors as $selector) {
+            $this->assertMatchesRegularExpression('/^\[[a-z-]+(?:="[a-z-]+")?\]$/D', $selector);
+            $scope = $selector === $selectors['root'] ? '' : '//*[@id="checksum"]';
+            $this->assertGreaterThan(0, $dom->query($scope.'//*[@'.substr($selector, 1, -1).']')->length, $selector);
+        }
+    }
+
     public function testCollidingIdsResolveInTheRequestedFileModel(): void
     {
         $this->assertSame($this->taskFile, $this->projectFile);

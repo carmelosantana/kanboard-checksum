@@ -62,7 +62,7 @@ $algorithms = [
             <span data-file-size><?= $attachment ? $this->text->e(t('%s bytes', $source['size'])) : '' ?></span>
         </div>
         <div data-hash-progress hidden>
-            <progress max="100" value="0" aria-label="<?= $this->text->e(t('Hashing progress')) ?>"></progress>
+            <progress data-progress max="100" value="0" aria-label="<?= $this->text->e(t('Hashing progress')) ?>"></progress>
             <button type="button" class="btn" data-cancel><?= t('Cancel') ?></button>
         </div>
         <div data-slot="callout" data-hash-status role="status" hidden></div>
@@ -85,9 +85,9 @@ $algorithms = [
                 <?php foreach ($algorithms as $key => $algorithm): ?>
                     <tr data-algorithm="<?= $key ?>">
                         <th scope="row"><?= $algorithm ?></th>
-                        <td><pre><output id="checksum-digest-<?= $key ?>"></output></pre></td>
+                        <td><pre><output data-copy-output id="checksum-digest-<?= $key ?>"></output></pre></td>
                         <td>
-                            <button type="button" data-slot="copy-button" data-copy=""
+                            <button type="button" data-slot="copy-button" data-checksum-copy=""
                                     data-copy-target="checksum-digest-<?= $key ?>" disabled><?= t('Copy') ?></button>
                         </td>
                     </tr>
@@ -116,12 +116,12 @@ $algorithms = [
             </div>
             <div>
                 <label for="checksum-codec-output"><?= t('Output') ?></label>
-                <pre><output id="checksum-codec-output" for="checksum-codec-input"></output></pre>
+                <pre><output data-copy-output id="checksum-codec-output" for="checksum-codec-input"></output></pre>
             </div>
         </div>
         <div data-slot="callout" data-codec-status role="status" hidden></div>
         <div data-codec-actions>
-            <button type="button" data-slot="copy-button" data-copy=""
+            <button type="button" data-slot="copy-button" data-checksum-copy=""
                     data-copy-target="checksum-codec-output" disabled><?= t('Copy') ?></button>
             <button type="button" class="btn" data-swap disabled><?= t('Swap') ?></button>
         </div>

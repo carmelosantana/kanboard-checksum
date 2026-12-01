@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { test } from 'node:test';
 
 const require = createRequire(import.meta.url);
-const { create, verdict } = require('../../Assets/js/checksum.js');
+const { create, verdict, SELECTORS } = require('../../Assets/js/checksum.js');
 const vectors = JSON.parse(readFileSync(new URL('../Fixtures/vectors.json', import.meta.url), 'utf8'));
 const { id, input_hex, ...abc } = vectors.find(vector => vector.id === 'abc');
 const { sha256 } = abc;
@@ -63,7 +63,10 @@ function setup({ attachment, clipboard, harbor = false, brokenWorker = false } =
     function add(selector, options) {
         const element = new Element(options);
         nodes.set(selector, [...(nodes.get(selector) ?? []), element]);
-        if (element.id) nodes.set('#' + element.id, [element]);
+        if (element.id) {
+            nodes.set('#' + element.id, [element]);
+            nodes.set(`[id="${element.id}"]`, [element]);
+        }
         return element;
     }
 
@@ -85,15 +88,17 @@ function setup({ attachment, clipboard, harbor = false, brokenWorker = false } =
     add(null, { id: 'checksum-codec', value: 'base64' });
     for (const selector of [
         '[data-verify]', '[data-verdict]', '[data-verdict-title]', '[data-verdict-body]', '[data-file-details]',
-        '[data-file-name]', '[data-file-size]', '[data-hash-progress]', '[data-cancel]', 'progress',
+        '[data-file-name]', '[data-file-size]', '[data-hash-progress]', '[data-cancel]', '[data-progress]',
         '[data-hash-status]', '[data-download]', '[data-codec-status]', '[data-copy-status]', '[data-swap]',
     ]) add(selector, { hidden: true });
+
+    el('[data-file-size]').textContent = attachment?.sizeLabel ?? '';
 
     for (const algorithm of Object.keys(abc)) add('[data-algorithm]', { dataset: { algorithm } });
     const copies = {};
     for (const id of [...Object.keys(abc).map(name => 'checksum-digest-' + name), 'checksum-codec-output']) {
-        add(null, { id });
-        copies[id] = add('[data-copy-target]', { dataset: { copyTarget: id, copy: '' }, disabled: true });
+        add('[data-copy-output]', { id });
+        copies[id] = add('[data-copy-target]', { dataset: { copyTarget: id, checksumCopy: '' }, disabled: true });
     }
 
     const timers = new Map();
@@ -149,7 +154,7 @@ function assertCleared(page) {
     assert.equal(page.el('[data-verdict]').hidden, true);
     assert.equal(page.el('[data-verdict-title]').textContent, '');
     assert.equal(page.el('[data-verdict-body]').textContent, '');
-    assert.equal(page.copies['checksum-digest-sha256'].dataset.copy, '');
+    assert.equal(page.copies['checksum-digest-sha256'].dataset.checksumCopy, '');
     assert.equal(page.copies['checksum-digest-sha256'].disabled, true);
 }
 
@@ -168,7 +173,7 @@ test('Verify labels the shared panel and only the current job updates its conten
     first.emit({ type: 'result', digests: abc });
     assert.equal(page.el('[data-verdict-title]').textContent, 'Checksum matches — SHA-256');
     assert.equal(page.el('#checksum-digest-sha256').textContent, sha256);
-    assert.equal(page.copies['checksum-digest-sha256'].dataset.copy, sha256);
+    assert.equal(page.copies['checksum-digest-sha256'].dataset.checksumCopy, sha256);
 
     page.input('#checksum-text', 'def');
     assertCleared(page);
@@ -179,7 +184,7 @@ test('Verify labels the shared panel and only the current job updates its conten
     second.emit({ run: first.job.run, type: 'error', code: 'read', message: 'old error' });
     assert.equal(page.el('[data-hash-status]').hidden, true);
     first.emit({ type: 'progress', done: 3, total: 3 });
-    assert.equal(page.el('progress').value, 0);
+    assert.equal(page.el('[data-progress]').value, 0);
     first.emit({ type: 'result', digests: abc });
     assertCleared(page);
     second.emit({ type: 'error', code: 'read', message: 'Current read error' });
@@ -217,12 +222,44 @@ test('source change and Cancel terminate work, invalidate results and clear the 
     assert.equal(second.job.blob, blob);
     assert.equal(page.el('[data-file-name]').textContent, blob.name);
     second.emit({ type: 'progress', done: 1, total: 2 });
-    assert.equal(page.el('progress').value, 50);
+    assert.equal(page.el('[data-progress]').value, 50);
     page.el('[data-cancel]').fire('click');
     assert.equal(second.terminated, true);
     second.emit({ type: 'error', code: 'read', message: 'old error' });
     assert.equal(page.el('[data-hash-status]').textContent, 'Cancelled');
     assertCleared(page);
+});
+
+test('an empty text box never starts a job and deleting text clears the results', () => {
+    const page = setup();
+    page.tick();
+    assert.equal(page.workers.length, 0);
+    page.input('#checksum-text', 'abc');
+    page.tick();
+    page.workers[0].emit({ type: 'result', digests: abc });
+    assert.equal(page.el('#checksum-digest-sha256').textContent, sha256);
+
+    page.input('#checksum-text', '');
+    assert.equal(page.el('#checksum-digest-sha256').textContent, '');
+    assert.equal(page.timers.size, 0);
+    assert.equal(page.el('[data-hash-progress]').hidden, true);
+    page.tick();
+    assert.equal(page.workers.length, 1);
+});
+
+test('the attachment keeps its translated size label on load and a local file updates it', () => {
+    const page = setup({ attachment: { url: '/download', size: '12', sizeLabel: '12 octets' } });
+    assert.equal(page.el('[data-file-size]').textContent, '12 octets');
+    page.el('#checksum-file').files = [{ name: 'local.zip', size: 3 }];
+    page.el('#checksum-file').fire('change');
+    assert.equal(page.el('[data-file-size]').textContent, '3 bytes');
+});
+
+test('exports the attribute selectors used by the binding', () => {
+    assert.ok(Array.isArray(SELECTORS));
+    assert.ok(SELECTORS.includes('[data-tab]'));
+    assert.ok(SELECTORS.includes('[data-copy-target]'));
+    assert.ok(SELECTORS.every(selector => /^\[[^\]]+\]$/.test(selector)));
 });
 
 test('replacing an auto-started attachment with text ignores all attachment messages', () => {
@@ -265,7 +302,7 @@ test('format switches update outputs and copy values without another job', () =>
     ]) {
         page.formats[index].fire('click');
         assert.equal(page.el('#checksum-digest-sha256').textContent, expected);
-        assert.equal(page.copies['checksum-digest-sha256'].dataset.copy, expected);
+        assert.equal(page.copies['checksum-digest-sha256'].dataset.checksumCopy, expected);
     }
     page.tick();
     assert.equal(page.workers.length, 1);
@@ -292,32 +329,34 @@ test('codecs still work when Worker construction throws, including Swap and deco
     assert.equal(page.el('[data-codec-status]').textContent, 'Not text — shown as hex');
     page.input('#checksum-codec-input', '*');
     assert.equal(output.textContent, '');
-    assert.equal(page.copies['checksum-codec-output'].dataset.copy, '');
+    assert.equal(page.copies['checksum-codec-output'].dataset.checksumCopy, '');
     assert.match(page.el('[data-codec-status]').textContent, /unexpected character at 0/);
 });
 
-test('clipboard rejection selects the output in fallback mode only', async () => {
-    for (const harbor of [false, true]) {
-        let writes = 0;
-        const clipboard = { async writeText(value) {
-            writes++;
-            assert.equal(value, 'YWJj');
-            throw new Error('Permission denied');
-        } };
-        const page = setup({ clipboard, harbor });
-        page.input('#checksum-codec-input', 'abc');
-        let stopped = false;
-        await page.copies['checksum-codec-output'].fire('click', {
-            stopPropagation() { stopped = true; },
+for (const harbor of [false, true]) {
+    for (const outcome of ['success', 'missing', 'rejected']) {
+        test(`copy with Harbor ${harbor ? 'on' : 'off'} and clipboard ${outcome}`, async () => {
+            const writes = [];
+            const clipboard = outcome === 'missing' ? undefined : {
+                async writeText(value) {
+                    writes.push(value);
+                    if (outcome === 'rejected') throw new Error('Permission denied');
+                },
+            };
+            const page = setup({ clipboard, harbor });
+            page.tabs[2].fire('click');
+            page.input('#checksum-codec-input', 'abc');
+            await page.copies['checksum-codec-output'].fire('click');
+            assert.deepEqual(writes, outcome === 'missing' ? [] : ['YWJj']);
+            assert.equal(page.el('[data-copy-status]').textContent,
+                outcome === 'success' ? 'Copied' : 'Press Ctrl+C to copy');
+            assert.equal(page.selection.range?.node, outcome === 'success' ? undefined : page.el('#checksum-codec-output'));
+            for (const button of Object.values(page.copies)) {
+                assert.equal(button.dataset.copy, undefined);
+            }
         });
-        assert.equal(stopped, !harbor);
-        assert.equal(writes, harbor ? 0 : 1);
-        if (!harbor) {
-            assert.equal(page.selection.range.node, page.el('#checksum-codec-output'));
-            assert.equal(page.el('[data-copy-status]').textContent, 'Press Ctrl+C to copy');
-        }
     }
-});
+}
 
 test('verdict distinguishes matching, mismatching, labelled, blank and invalid checksums', () => {
     assert.deepEqual(verdict(abc, 'SHA-256: ' + sha256.toUpperCase()), {
@@ -325,7 +364,10 @@ test('verdict distinguishes matching, mismatching, labelled, blank and invalid c
         title: 'Checksum matches — SHA-256',
         body: "This file matches the checksum you supplied. A match doesn't show who made the file — get the checksum from a source you trust. MD5, SHA-1 and CRC32 only catch accidents, not tampering.",
     });
-    const labelled = verdict(abc, 'sha1=' + sha256);
+    assert.deepEqual(verdict(abc, 'sha1=' + sha256), {
+        tone: 'error', title: "That's 32 bytes; SHA-1 checksums are 20 bytes.", body: '',
+    });
+    const labelled = verdict(abc, 'sha1=' + '0'.repeat(40));
     assert.equal(labelled.title, 'Checksum differs');
     assert.match(labelled.body, /SHA-1/);
     assert.doesNotMatch(labelled.body, /SHA-256/);
