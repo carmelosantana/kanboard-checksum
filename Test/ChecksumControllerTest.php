@@ -12,7 +12,6 @@ use Kanboard\Core\Plugin\Loader;
 use Kanboard\Core\Security\Role;
 use Kanboard\Core\Template;
 use Kanboard\Plugin\Checksum\Controller\ChecksumController;
-use Kanboard\Plugin\Checksum\Plugin;
 use KanboardTests\units\Base;
 
 class ChecksumControllerTest extends Base
@@ -34,8 +33,8 @@ class ChecksumControllerTest extends Base
     protected function setUp(): void
     {
         parent::setUp();
-        (new Plugin($this->container))->initialize();
         $this->container['pluginLoader'] = new Loader($this->container);
+        $this->container['pluginLoader']->initializePlugin('Checksum');
         $this->project = $this->container['projectModel']->create(['name' => 'Release']);
         $this->otherProject = $this->container['projectModel']->create(['name' => 'Other project']);
         $member = $this->container['userModel']->create(['username' => 'member', 'role' => Role::APP_USER]);
@@ -69,7 +68,7 @@ class ChecksumControllerTest extends Base
         $this->assertNull($source);
         $dom = $this->parse($fragment);
         $this->assertSame('', $dom->evaluate('string(//*[@data-worker-url]/@data-source-url)'));
-        $this->assertSame('/board/plugins/Checksum/Assets/js/checksum-worker.js',
+        $this->assertSame('/board/plugins/Checksum/Assets/js/checksum-worker.js?v=1.0.0',
             $dom->evaluate('string(//*[@data-worker-url]/@data-worker-url)'));
         $this->assertSame(3, $dom->query('//*[@data-slot="tabs"]/button')->length);
         $this->assertSame(3, $dom->query('//*[@data-slot="segmented"]')->length);

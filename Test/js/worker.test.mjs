@@ -64,19 +64,20 @@ function assertResult(messages, digests, total) {
     assert.deepEqual(messages.at(-2), { run: 97, type: 'progress', done: total, total });
 }
 
-test('the classic worker loads its hashers and handles messages through onmessage', async () => {
+test('the classic worker loads its hashers with the same version query and handles messages through onmessage', async () => {
     const workerUrl = new URL('../../Assets/js/checksum-worker.js', import.meta.url);
     const context = {
         TextEncoder,
         performance,
-        location,
+        location: new URL('?v=2.3.4', location),
         fetch: async () => assert.fail('Unexpected fetch'),
         postMessage(msg) { messages.push(JSON.parse(JSON.stringify(msg))); },
         importScripts(path) {
-            assert.equal(path, './checksum-hashers.js');
+            assert.equal(path, './checksum-hashers.js?v=2.3.4');
             runInNewContext(readFileSync(new URL(path, workerUrl), 'utf8'), context);
         },
     };
+    context.self = context;
     const messages = [];
     runInNewContext(readFileSync(workerUrl, 'utf8'), context);
     await context.onmessage({ data: { run: 97, kind: 'text', text: 'abc' } });

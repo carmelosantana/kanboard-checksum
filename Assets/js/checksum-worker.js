@@ -115,7 +115,7 @@
     root.ChecksumWorker = api;
     if (typeof module !== 'undefined') module.exports = api;
     if (typeof importScripts === 'function') {
-        importScripts('./checksum-hashers.js');
+        importScripts('./checksum-hashers.js' + self.location.search);
         root.onmessage = event => handleMessage(event.data, {
             post: message => root.postMessage(message),
             fetch: (url, options) => root.fetch(url, options),

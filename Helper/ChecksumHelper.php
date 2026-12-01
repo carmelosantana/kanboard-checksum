@@ -14,6 +14,7 @@ class ChecksumHelper extends Base
 
     public function assetUrl(string $file): string
     {
-        return $this->helper->url->dir().'plugins/Checksum/Assets/'.$file;
+        $version = $this->pluginLoader->getPlugins()['Checksum']->getPluginVersion();
+        return $this->helper->url->dir().'plugins/Checksum/Assets/'.$file.'?v='.rawurlencode($version);
     }
 }
