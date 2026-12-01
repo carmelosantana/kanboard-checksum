@@ -103,6 +103,7 @@
 
     const MD5_ROTATIONS = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
     // RFC 1321, floor(2^32 × abs(sin(i + 1))).
+    // These signed constants are operands of sums normalized with >>> 0.
     const MD5_K = new Int32Array([
         0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee, 0xf57c0faf, 0x4787c62a, 0xa8304613, 0xfd469501,
         0x698098d8, 0x8b44f7af, 0xffff5bb1, 0x895cd7be, 0x6b901122, 0xfd987193, 0xa679438e, 0x49b40821,
@@ -215,6 +216,7 @@
         0xcbbb9d5d, 0xc1059ed8, 0x629a292a, 0x367cd507, 0x9159015a, 0x3070dd17, 0x152fecd8, 0xf70e5939,
         0x67332667, 0xffc00b31, 0x8eb44a87, 0x68581511, 0xdb0c2e0d, 0x64f98fa7, 0x47b5481d, 0xbefa4fa4,
     ];
+    // These signed halves are added in >>> 0 sums so carry checks compare unsigned values.
     const SHA512_K = new Int32Array([
         0x428a2f98, 0xd728ae22, 0x71374491, 0x23ef65cd, 0xb5c0fbcf, 0xec4d3b2f, 0xe9b5dba5, 0x8189dbbc,
         0x3956c25b, 0xf348b538, 0x59f111f1, 0xb605d019, 0x923f82a4, 0xaf194f9b, 0xab1c5ed5, 0xda6d8118,
@@ -240,6 +242,7 @@
 
     // SHA-256 takes the first 32 fractional bits of the same roots.
     const SHA256_IV = SHA512_IV.filter((_, i) => i % 2 === 0);
+    // The sliced constants stay signed and are used in sums normalized with >>> 0.
     const SHA256_K = SHA512_K.slice(0, 128).filter((_, i) => i % 2 === 0);
 
     function sha256() {
