@@ -21,6 +21,7 @@ class Plugin extends Base
             ->attach('template:task-file:documents:dropdown', 'Checksum:hook/file_dropdown')
             ->attach('template:task-file:images:dropdown', 'Checksum:hook/file_dropdown')
             ->attach('template:project-overview:documents:dropdown', 'Checksum:hook/file_dropdown')
+            ->attach('template:project-overview:images:dropdown', 'Checksum:hook/file_dropdown')
             ->attach('template:header:dropdown', 'Checksum:hook/user_menu');
 
         $this->hook->on('kit:actions', static fn (): array => [[

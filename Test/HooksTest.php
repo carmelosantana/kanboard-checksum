@@ -45,6 +45,7 @@ class HooksTest extends Base
             'task_file/files' => [compact('task') + ['files' => [$file]], ['file_task' => '17']],
             'task_file/images' => [compact('task') + ['images' => [$image]], ['file_task' => '17']],
             'project_overview/files' => [compact('project') + ['files' => [$file]], ['file_project' => '29']],
+            'project_overview/images' => [compact('project') + ['images' => [$image]], ['file_project' => '29']],
         ] as $template => [$variables, $parent]) {
             $this->assertChecksumLink($template, $variables, $parent + ['file' => '43']);
         }
