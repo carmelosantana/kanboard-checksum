@@ -30,12 +30,22 @@ class Plugin extends Base
             'slot' => 'dock',
             'key' => null,
             'when' => '',
-            'route' => self::ROUTE,
+            // A route array: Harbor's dock refuses query-only URLs, which break on rewritten paths.
+            'route' => ['ChecksumController', 'show', 'plugin' => 'Checksum'],
             'risk' => 'read',
             'stepUp' => false,
             'icon' => self::ICON,
             'order' => self::ORDER,
             'can' => static fn (array $entity, array $user): bool => self::canOpen($user),
+        ]]);
+        // Harbor's launcher and command palette list the page from this entry.
+        $this->hook->on('kit:apps', static fn (): array => [[
+            'id' => 'checksum.page',
+            'label' => t('Checksum'),
+            'icon' => self::ICON,
+            'route' => ['ChecksumController', 'show', 'plugin' => 'Checksum'],
+            'keywords' => ['hash', 'md5', 'sha256', 'crc32', 'verify', 'base64', 'encode', 'decode'],
+            'can' => static fn (array $user): bool => self::canOpen($user),
         ]]);
         $this->hook->on('harbor:phone:tabs', $this->phoneEntry(...));
     }
@@ -69,7 +79,7 @@ class Plugin extends Base
 
     public function getPluginVersion()
     {
-        return '1.0.0';
+        return '1.1.0';
     }
 
     public function getPluginAuthor()

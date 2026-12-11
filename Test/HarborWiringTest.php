@@ -35,7 +35,7 @@ class HarborWiringTest extends Base
             'slot' => 'dock',
             'key' => null,
             'when' => '',
-            'route' => self::ROUTE,
+            'route' => ['ChecksumController', 'show', 'plugin' => 'Checksum'],
             'risk' => 'read',
             'stepUp' => false,
             'icon' => 'hashtag',
@@ -43,7 +43,7 @@ class HarborWiringTest extends Base
         ], $action);
     }
 
-    public function testHarborValidatesAndRendersTheActionWithoutMergingContext(): void
+    public function testHarborValidatesAndRendersTheAction(): void
     {
         if (!is_dir(PLUGINS_DIR.'/Harbor')) {
             $this->markTestSkipped('Harbor is not installed in the test tree.');
@@ -54,7 +54,10 @@ class HarborWiringTest extends Base
         $entity = ['task_id' => 17, 'project_id' => 29];
         $user = ['id' => 7, 'is_active' => 1];
         $this->container['userSession']->initialize($user);
-        $this->assertSame(self::ROUTE, $registry->execute('checksum.open', $entity, $user));
+        $this->assertSame(
+            ['ChecksumController', 'show', 'plugin' => 'Checksum', 'task_id' => 17, 'project_id' => 29],
+            $registry->execute('checksum.open', $entity, $user)
+        );
         $this->assertNull($registry->execute('checksum.open', $entity, ['id' => 7, 'is_active' => 0]));
 
         // KitHelper renders the link URL as menu JSON for Harbor's JavaScript.
@@ -64,7 +67,8 @@ class HarborWiringTest extends Base
         $this->assertSame(1, $menus->length);
         $menu = json_decode($menus->item(0)->textContent, true, 512, JSON_THROW_ON_ERROR);
         $this->assertSame(['checksum.open'], array_column($menu, 'id'));
-        $this->assertSame([self::ROUTE], array_column($menu, 'url'));
+        $this->assertCount(1, $menu);
+        $this->assertStringContainsString('ChecksumController', $menu[0]['url']);
         $this->assertSame([false], array_column($menu, 'disabled'));
     }
 

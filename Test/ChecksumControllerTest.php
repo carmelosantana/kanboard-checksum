@@ -68,7 +68,7 @@ class ChecksumControllerTest extends Base
         $this->assertNull($source);
         $dom = $this->parse($fragment);
         $this->assertSame('', $dom->evaluate('string(//*[@data-worker-url]/@data-source-url)'));
-        $this->assertSame('/board/plugins/Checksum/Assets/js/checksum-worker.js?v=1.0.0',
+        $this->assertSame('/board/plugins/Checksum/Assets/js/checksum-worker.js?v=1.1.0',
             $dom->evaluate('string(//*[@data-worker-url]/@data-worker-url)'));
         $this->assertSame(3, $dom->query('//*[@data-slot="tabs"]/button')->length);
         $this->assertSame(3, $dom->query('//*[@data-slot="segmented"]')->length);
