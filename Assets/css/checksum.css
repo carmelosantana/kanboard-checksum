@@ -2,6 +2,7 @@
     display: grid;
     justify-items: start;
     gap: var(--space-4, 1rem);
+    max-width: 64rem;
 }
 
 .checksum [role="tabpanel"] {
@@ -33,6 +34,26 @@
 
 .checksum input[type="file"] {
     max-width: 100%;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+}
+
+.checksum input[type="file"]::file-selector-button {
+    min-height: 2rem;
+    margin-inline-end: var(--space-2, .5rem);
+    padding: 0 var(--space-3, .75rem);
+    border: .0625rem solid var(--border, #767676);
+    border-radius: var(--radius-md, .375rem);
+    background: var(--background, #fff);
+    color: var(--foreground, #222);
+    font: inherit;
+    cursor: pointer;
+}
+
+.checksum input[type="file"]::file-selector-button:hover {
+    background: var(--secondary, #f2f3f5);
 }
 
 .checksum [data-drop-zone] {
@@ -67,7 +88,40 @@
 }
 
 .checksum [data-digests] thead th:last-child {
-    width: 4rem;
+    width: 4.5rem;
+}
+
+/* The algorithm is a row header: it takes the row's faint line, not the header's hairline. */
+.checksum [data-digests] tbody th {
+    border-bottom: 0;
+    box-shadow: inset 0 -1px var(--row-line, transparent);
+    font-weight: 500;
+    vertical-align: middle;
+}
+
+.checksum [data-digests] tbody td {
+    vertical-align: middle;
+}
+
+.checksum [data-digests] tbody tr:last-child th {
+    box-shadow: none;
+}
+
+.checksum [data-slot="copy-button"] {
+    min-height: 1.75rem;
+    padding: 0 var(--space-3, .75rem);
+    border-radius: var(--radius-md, .375rem);
+    background: var(--background, #fff);
+    cursor: pointer;
+}
+
+.checksum [data-slot="copy-button"]:hover:not(:disabled) {
+    background: var(--secondary, #f2f3f5);
+}
+
+.checksum [data-slot="copy-button"]:disabled {
+    opacity: .5;
+    cursor: default;
 }
 
 .checksum tr[data-match] > * {
@@ -165,6 +219,10 @@
 
     .checksum [data-digests] tbody th {
         align-content: center;
+    }
+
+    .checksum [data-digests] tbody :is(th, td:last-of-type) {
+        box-shadow: none;
     }
 
     .checksum [data-digests] tbody td:first-of-type {

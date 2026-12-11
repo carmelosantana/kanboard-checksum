@@ -11,7 +11,7 @@ class HarborTokensTest extends TestCase
 {
     private const KIT_TOKENS = [
         'background', 'border', 'card', 'control-height', 'destructive-text', 'foreground',
-        'muted', 'primary', 'primary-foreground', 'radius-lg', 'radius-md',
+        'muted', 'primary', 'primary-foreground', 'radius-lg', 'radius-md', 'row-line', 'secondary',
         'space-1', 'space-2', 'space-3', 'space-4', 'success',
     ];
 
